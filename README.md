@@ -1,14 +1,17 @@
-# Kachuful API
+# Baithak API
 
-Backend for the Kachuful scorekeeper PWA (https://play.vectanix.com): invite-only accounts, sync of
-games played offline, a global player registry, leaderboards, stats, achievements, daily awards,
-seasons, Wrapped, live table links and shareable recaps. It also syncs Kaali Teeri games, and runs
-Ishaara, a word game the server deals and referees (`/api/ishaara`: the key stays on the server).
+Backend for Baithak (https://play.vectanix.com), the scorekeepers for the card games a group plays at a real
+table: invite-only accounts, one player registry for every game, sync of games played offline, leaderboards,
+stats, achievements, awards, seasons, Sikke, Wrapped, live table links and shareable recaps.
+
+The games: **Kachuful** and **Kaali Teeri** (scored on one phone and synced), **Spades** (scored on one phone, or
+played online with the server dealing), and **Ishaara**, a word game the server deals and referees.
 
 FastAPI + PostgreSQL 16, Python 3.12 with uv. Same origin as the app (`/api`), cookie sessions.
 
 - **The contract:** the API as built; browse it at `/api/docs` when running. Changes are requested by the app in its `backend-requests.md`.
-- **To deploy:** `deploy/` and `.github/workflows/`. **How to work on it:** [CLAUDE.md](CLAUDE.md).
+- **To deploy:** push to `main`; `.github/workflows/deploy.yml` tests, uploads a release to `/srv/baithak/production`
+  on the VPS, migrates and restarts `baithak-api@production`. **How to work on it:** [CLAUDE.md](CLAUDE.md).
 
 ## Run it locally
 

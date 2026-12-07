@@ -83,7 +83,7 @@ jobs:
       - name: Upload release
         if: steps.gate.outputs.skip != 'true'
         run: |
-          RELEASE="/srv/kachuful/$TARGET/releases/${GITHUB_SHA::12}"
+          RELEASE="/srv/baithak/$TARGET/releases/${GITHUB_SHA::12}"
           ssh vps "mkdir -p $RELEASE"
           rsync -rlz --delete \
             --exclude '.git' --exclude '.venv' --exclude 'tests' --exclude 'var' --exclude '.env' \
@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           TARGET="$1"
           RELEASE_ID="$2"
-          BASE="/srv/kachuful/$TARGET"
+          BASE="/srv/baithak/$TARGET"
           RELEASE="$BASE/releases/$RELEASE_ID"
           export PATH="$HOME/.local/bin:$PATH"
 
@@ -115,7 +115,7 @@ jobs:
 
           ln -sfn "$RELEASE" "$BASE/current.new"
           mv -T "$BASE/current.new" "$BASE/current"
-          sudo /usr/bin/systemctl restart "kachuful-api@$TARGET"
+          sudo /usr/bin/systemctl restart "baithak-api@$TARGET"
 
           # Keep the five newest releases.
           ls -1dt "$BASE"/releases/*/ | tail -n +6 | xargs -r rm -rf

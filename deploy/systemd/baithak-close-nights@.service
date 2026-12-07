@@ -1,0 +1,14 @@
+# baithak-close-nights@staging / baithak-close-nights@production: close nights whose last game ended 3 h ago
+[Unit]
+Description=Baithak close-nights (%i)
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+WorkingDirectory=/srv/baithak/%i/current
+EnvironmentFile=/srv/baithak/%i/shared/env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/srv/baithak/%i/current/.venv/bin/python -m app.cli close-nights
+NoNewPrivileges=true

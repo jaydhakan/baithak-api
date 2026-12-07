@@ -1,0 +1,10 @@
+[Unit]
+Description=Run baithak-close-nights (%i): close nights whose last game ended 3 h ago
+
+[Timer]
+OnCalendar=*:0/30
+Persistent=true
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target
