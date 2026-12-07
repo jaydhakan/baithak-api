@@ -19,7 +19,7 @@ logger = get_logger(__name__)
 HELP = "Dump the database, rotate local copies and copy off the VPS (BACKUP_REMOTE)"
 KEEP_DAILY = 14
 KEEP_WEEKLY = 8
-PREFIX = "kachuful-"
+PREFIX = "baithak-"
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:

@@ -19,16 +19,16 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: kachuful
-          POSTGRES_PASSWORD: kachuful
-          POSTGRES_DB: kachuful_test
+          POSTGRES_USER: baithak
+          POSTGRES_PASSWORD: baithak
+          POSTGRES_DB: baithak_test
         ports: ["5433:5432"]
         options: >-
-          --health-cmd "pg_isready -U kachuful -d kachuful_test"
+          --health-cmd "pg_isready -U baithak -d baithak_test"
           --health-interval 2s --health-timeout 3s --health-retries 20
     env:
-      TEST_DATABASE_URL: postgresql+asyncpg://kachuful:kachuful@localhost:5433/kachuful_test
-      DATABASE_URL: postgresql+asyncpg://kachuful:kachuful@localhost:5433/kachuful_test
+      TEST_DATABASE_URL: postgresql+asyncpg://baithak:baithak@localhost:5433/baithak_test
+      DATABASE_URL: postgresql+asyncpg://baithak:baithak@localhost:5433/baithak_test
     steps:
       - uses: actions/checkout@v7
 

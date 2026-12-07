@@ -37,7 +37,7 @@ me_router = APIRouter(prefix="/me", tags=["Auth"])
 async def login(
     body: LoginIn, request: Request, response: Response, service: _AuthServiceDep
 ) -> AuthOut:
-    """Sign in with email and password; sets the `kf_session` cookie."""
+    """Sign in with email and password; sets the `session` cookie."""
     await rate_limit.enforce(rate_limit.LOGIN, f"ip:{client_ip(request)}")
     await rate_limit.enforce(rate_limit.LOGIN, f"email:{body.email.strip().lower()}")
     signed_in = await service.login(body, user_agent(request))

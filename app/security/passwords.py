@@ -11,7 +11,7 @@ _WHITESPACE = re.compile(r"\s")
 
 _hasher = PasswordHasher()
 # Verified against when the email is unknown, so both failures take the same time.
-_DUMMY_HASH = _hasher.hash("kachuful-timing-equaliser")
+_DUMMY_HASH = _hasher.hash("baithak-timing-equaliser")
 
 
 def is_valid_password(password: str) -> bool:

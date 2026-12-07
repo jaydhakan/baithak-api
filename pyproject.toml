@@ -1,5 +1,5 @@
 [project]
-name = "kachuful-api"
+name = "baithak-api"
 version = "0.1.0"
 description = "Backend for the Kachuful scorekeeper PWA: accounts, sync, registry, boards, achievements, live and recap links."
 readme = "README.md"

@@ -38,7 +38,7 @@ from app.settings import settings
 
 logger = get_logger(__name__)
 
-CHANNEL = "kachuful_live"
+CHANNEL = "live"
 # A phone that reads slowly can fall this far behind before its oldest updates are dropped.
 QUEUE_SIZE = 64
 # The LISTEN connection is probed this often; a probe, a connect or a publish that takes longer than
@@ -326,7 +326,7 @@ class LiveHub:
                 dsn,
                 timeout=CONNECT_TIMEOUT_S,
                 server_settings={
-                    "application_name": "kachuful-live",
+                    "application_name": "baithak-live",
                     # The server notices a vanished peer too, instead of holding the socket for hours.
                     "tcp_keepalives_idle": "15",
                     "tcp_keepalives_interval": "5",

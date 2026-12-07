@@ -1,4 +1,4 @@
-"""CSRF guard: every non-GET under /api needs `X-Kachuful: 1` and our own Origin."""
+"""CSRF guard: every non-GET under /api needs `X-Requested-With: fetch` and our own Origin."""
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -23,7 +23,7 @@ class CsrfMiddleware:
             and scope["path"].startswith("/api/")
         ):
             headers = dict(scope["headers"])
-            if headers.get(b"x-kachuful") != b"1" or headers.get(b"origin") != _ORIGIN:
+            if headers.get(b"x-requested-with") != b"fetch" or headers.get(b"origin") != _ORIGIN:
                 await send_error(send, 403, ErrorCode.CSRF, "Missing or foreign request origin.")
                 return
         await self.app(scope, receive, send)

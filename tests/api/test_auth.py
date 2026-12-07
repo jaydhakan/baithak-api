@@ -40,7 +40,7 @@ async def test_login_sets_a_session_cookie_and_returns_user_and_player(
     assert body["player"]["displayName"] == "Riya"
     assert body["player"]["linkedUserId"] == str(user.id)
     cookie = response.headers["set-cookie"]
-    assert cookie.startswith("kf_session=")
+    assert cookie.startswith("session=")
     assert "HttpOnly" in cookie
     assert "SameSite=lax" in cookie
     assert "Path=/" in cookie
@@ -86,7 +86,10 @@ async def test_login_after_ten_attempts_returns_rate_limited(client: httpx.Async
 
 @pytest.mark.parametrize(
     "headers",
-    [{"X-Kachuful": "0", "Origin": ORIGIN}, {"X-Kachuful": "1", "Origin": "https://evil.example"}],
+    [
+        {"X-Requested-With": "XMLHttpRequest", "Origin": ORIGIN},
+        {"X-Requested-With": "fetch", "Origin": "https://evil.example"},
+    ],
 )
 async def test_write_without_app_header_or_from_another_origin_returns_csrf(
     client: httpx.AsyncClient, headers: dict[str, str]
@@ -143,7 +146,7 @@ async def test_old_session_is_extended_and_the_cookie_reissued(
     response = await client.get("/api/auth/me")
 
     assert response.status_code == 200
-    assert "kf_session=" in response.headers["set-cookie"]
+    assert "session=" in response.headers["set-cookie"]
     expires = (await session.execute(select(Session.expires_at))).scalar_one()
     assert expires > two_days_old + timedelta(days=1)
 
@@ -157,7 +160,7 @@ async def test_logout_deletes_the_session_and_clears_the_cookie(
     response = await client.post("/api/auth/logout")
 
     assert response.status_code == 204
-    assert 'kf_session=""' in response.headers["set-cookie"]
+    assert 'session=""' in response.headers["set-cookie"]
     assert (await session.execute(select(Session))).first() is None
     assert (await client.get("/api/auth/me")).status_code == 401
 
@@ -205,7 +208,7 @@ async def test_accept_invite_with_a_new_player_creates_and_signs_in_the_user(
     assert response.json()["user"]["role"] == "member"
     assert response.json()["player"]["id"] == body["id"]
     assert response.json()["player"]["createdBy"] == response.json()["user"]["id"]
-    assert "kf_session=" in response.headers["set-cookie"]
+    assert "session=" in response.headers["set-cookie"]
     assert (await client.get("/api/auth/me")).status_code == 200
     again = await client.post(
         f"/api/auth/invites/{token}", json={"password": "abc", "player": body}
@@ -358,7 +361,7 @@ async def test_change_password_keeps_this_session_and_revokes_others(
 ) -> None:
     user = await make_user(session)
     await sign_in(client, user)
-    other_cookie = client.cookies.get("kf_session")
+    other_cookie = client.cookies.get("session")
     await sign_in(client, user)
 
     response = await client.post(
@@ -369,7 +372,7 @@ async def test_change_password_keeps_this_session_and_revokes_others(
     assert (await client.get("/api/auth/me")).status_code == 200
     client.cookies.clear()
     assert (
-        await client.get("/api/auth/me", headers={"Cookie": f"kf_session={other_cookie}"})
+        await client.get("/api/auth/me", headers={"Cookie": f"session={other_cookie}"})
     ).status_code == 401
 
 

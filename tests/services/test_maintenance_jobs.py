@@ -58,6 +58,10 @@ def test_prune_deletes_cached_images_of_revoked_links_only(tmp_path: Path) -> No
     assert [p.name for p in tmp_path.iterdir()] == ["keepme-token_0000000000.1.3.png"]
 
 
+def _day_of(name: str) -> date:
+    return date.fromisoformat(name.removeprefix(backup.PREFIX).removesuffix(".dump"))
+
+
 def test_backup_rotation_keeps_14_days_and_8_sundays() -> None:
     today = date(2026, 10, 31)
     names = [backup.backup_name(today - timedelta(days=d)) for d in range(80)]
@@ -65,12 +69,8 @@ def test_backup_rotation_keeps_14_days_and_8_sundays() -> None:
     doomed = set(to_delete(names, today))
     kept = [n for n in names if n not in doomed]
 
-    assert len([n for n in kept if (today - date.fromisoformat(n[9:19])).days < 14]) == 14
-    old_kept = [
-        date.fromisoformat(n[9:19])
-        for n in kept
-        if (today - date.fromisoformat(n[9:19])).days >= 14
-    ]
+    assert len([n for n in kept if (today - _day_of(n)).days < 14]) == 14
+    old_kept = [_day_of(n) for n in kept if (today - _day_of(n)).days >= 14]
     assert all(d.weekday() == 6 for d in old_kept)
     assert all((today - d).days < 56 for d in old_kept)
 
@@ -79,7 +79,7 @@ def test_backup_rotation_keeps_14_days_and_8_sundays() -> None:
 async def test_backup_writes_a_restorable_dump_and_records_the_time(session: AsyncSession) -> None:
     assert await backup.run(argparse.Namespace()) == 0
 
-    dumps = list(Path(settings.BACKUP_DIR).glob("kachuful-*.dump"))
+    dumps = list(Path(settings.BACKUP_DIR).glob("baithak-*.dump"))
     assert dumps and dumps[0].read_bytes()[:5] == b"PGDMP"
     recorded = (await session.execute(select(AppState.last_backup_at))).scalar_one()
     assert recorded is not None
@@ -88,8 +88,8 @@ async def test_backup_writes_a_restorable_dump_and_records_the_time(session: Asy
 def test_backup_reads_credentials_from_the_database_url() -> None:
     env = backup.libpq_env()
 
-    assert env["PGDATABASE"] == "kachuful_test"
-    assert env["PGUSER"] == "kachuful"
+    assert env["PGDATABASE"] == "baithak_test"
+    assert env["PGUSER"] == "baithak"
     assert "PGPASSWORD" in env
 
 

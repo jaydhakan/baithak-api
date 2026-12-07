@@ -29,7 +29,7 @@ test:
 verify: lint typecheck test
 
 # The perf suite needs the load dataset: `make load` once (about 10 minutes), then `make perf`.
-PERF_DATABASE_URL ?= postgresql+asyncpg://kachuful:kachuful@localhost:5433/kachuful
+PERF_DATABASE_URL ?= postgresql+asyncpg://baithak:baithak@localhost:5433/baithak
 
 load: db migrate
 	uv run python -m app.cli seed-load --reset

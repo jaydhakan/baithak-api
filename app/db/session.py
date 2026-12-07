@@ -28,7 +28,7 @@ def build_engine(*, statement_timeout_ms: int) -> AsyncEngine:
     connect_args = {
         "server_settings": {
             "statement_timeout": str(statement_timeout_ms),
-            "application_name": "kachuful-api",
+            "application_name": "baithak-api",
             "timezone": "UTC",
         }
     }

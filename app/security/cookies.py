@@ -1,10 +1,10 @@
-"""The `kf_session` cookie."""
+"""The `session` cookie."""
 
 from starlette.responses import Response
 
 from app.settings import settings
 
-SESSION_COOKIE = "kf_session"
+SESSION_COOKIE = "session"
 
 
 def set_session_cookie(response: Response, token: str) -> None:

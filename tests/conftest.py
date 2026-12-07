@@ -16,11 +16,11 @@ load_dotenv()
 PERF_DATABASE_URL = os.environ.get("PERF_DATABASE_URL")
 os.environ["APP_ENV"] = "local" if PERF_DATABASE_URL else "test"
 os.environ["DATABASE_URL"] = PERF_DATABASE_URL or os.environ.get(
-    "TEST_DATABASE_URL", "postgresql+asyncpg://kachuful:kachuful@localhost:5433/kachuful_test"
+    "TEST_DATABASE_URL", "postgresql+asyncpg://baithak:baithak@localhost:5433/baithak_test"
 )
 os.environ["APP_ORIGIN"] = "http://test"
-os.environ["OG_CACHE_DIR"] = tempfile.mkdtemp(prefix="kachuful-og-")
-os.environ["BACKUP_DIR"] = tempfile.mkdtemp(prefix="kachuful-backup-")
+os.environ["OG_CACHE_DIR"] = tempfile.mkdtemp(prefix="baithak-og-")
+os.environ["BACKUP_DIR"] = tempfile.mkdtemp(prefix="baithak-backup-")
 
 import httpx  # noqa: E402
 import uvicorn  # noqa: E402
@@ -38,7 +38,7 @@ from app.services.cache import response_cache  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://test"
-WRITE_HEADERS = {"X-Kachuful": "1", "Origin": ORIGIN}
+WRITE_HEADERS = {"X-Requested-With": "fetch", "Origin": ORIGIN}
 
 
 @pytest.hookimpl(tryfirst=True)

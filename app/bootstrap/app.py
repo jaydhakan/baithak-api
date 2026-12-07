@@ -31,7 +31,7 @@ def create_app() -> FastAPI:
     """Build the app; tests call this too."""
     show_docs = settings.APP_ENV != "production"
     app = FastAPI(
-        title="Kachuful API",
+        title="Baithak API",
         version=settings.APP_VERSION,
         lifespan=lifespan,
         docs_url="/api/docs" if show_docs else None,
