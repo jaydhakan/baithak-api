@@ -911,6 +911,8 @@ class Activity(Base):
         Index("ix_activity_created_at_id", text("created_at DESC"), text("id DESC")),
         Index("ix_activity_game_created_at_id", "game", text("created_at DESC"), text("id DESC")),
         Index("ix_activity_game_id", "game_id"),
+        # Un-earning an achievement cascades here; without it each delete scans the whole feed.
+        Index("ix_activity_achievement_id", "achievement_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -946,6 +948,13 @@ class SikkeEntry(Base):
         # `GET /api/games/{id}/sikke`, and the cascades from games and achievements.
         Index("ix_sikke_entries_game_id", "game_id"),
         Index("ix_sikke_entries_achievement_id", "achievement_id"),
+        # One ISO week's bounties, reconciled after a Kachuful game ends.
+        Index(
+            "ix_sikke_entries_bounty_game_earned_at",
+            "game",
+            "earned_at",
+            postgresql_where=text("kind = 'bounty'"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
