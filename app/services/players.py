@@ -1,6 +1,7 @@
 """Player registry use cases. A person is the same player only when name AND email both match."""
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +24,8 @@ from app.schemas.players import (
     PlayerCheckOut,
     PlayerOut,
     PlayerPatchIn,
+    PlayerPhotoOut,
+    PlayerPhotosOut,
     PlayerSummaryOut,
 )
 from app.services.pagination import decode_cursor, encode_cursor
@@ -376,6 +379,16 @@ class PlayersService:
             await players_repository.touch(self.session, player)
             await app_state_repository.bump(self.session)
         await self.session.commit()
+
+    async def photos(self, player_ids: Sequence[uuid.UUID]) -> PlayerPhotosOut:
+        """The photo URLs of the asked players that have one (public, one query)."""
+        rows = await players_repository.photo_revs_followed(self.session, player_ids)
+        return PlayerPhotosOut(
+            items=[
+                PlayerPhotoOut(player_id=asked, photo_url=photo_url(owner, rev))
+                for asked, owner, rev in rows
+            ]
+        )
 
     async def photo(self, player_id: uuid.UUID) -> bytes:
         """The stored WebP; 404 when there is none."""

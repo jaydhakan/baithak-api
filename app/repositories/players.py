@@ -276,6 +276,24 @@ class PlayersRepository:
         )
         return {row.id: row.photo_rev for row in (await session.execute(stmt)).all()}
 
+    async def photo_revs_followed(
+        self, session: AsyncSession, player_ids: Sequence[uuid.UUID]
+    ) -> list[tuple[uuid.UUID, uuid.UUID, int]]:
+        """(asked id, id whose photo it is, its photo_rev) for the asked players with a photo.
+
+        A merged-away id answers with its target's photo; merges re-point, so one hop is enough.
+        """
+        if not player_ids:
+            return []
+        owner = aliased(Player)
+        stmt = (
+            select(Player.id, owner.id, owner.photo_rev)
+            .join(owner, owner.id == func.coalesce(Player.merged_into, Player.id))
+            .join(PlayerPhoto, PlayerPhoto.player_id == owner.id)
+            .where(Player.id.in_(set(player_ids)))
+        )
+        return [(row[0], row[1], row[2]) for row in (await session.execute(stmt)).all()]
+
     async def create(self, session: AsyncSession, player: Player) -> Player:
         """Insert a player (the caller has checked the name)."""
         session.add(player)

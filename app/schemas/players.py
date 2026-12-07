@@ -135,3 +135,20 @@ class PhotoOut(CamelModel):
     """`PUT /api/players/{id}/photo`."""
 
     photo_url: str = Field(..., description="/api/players/{id}/photo?v={rev}")
+
+
+class PlayerPhotoOut(CamelModel):
+    """One player's photo in `GET /api/players/photos`."""
+
+    player_id: uuid.UUID = Field(..., description="The id as asked (a merged-away id included)")
+    photo_url: str = Field(
+        ..., description="/api/players/{id}/photo?v={rev}; a merged-away id gets its target's"
+    )
+
+
+class PlayerPhotosOut(CamelModel):
+    """`GET /api/players/photos`: only the asked players that have a photo."""
+
+    items: list[PlayerPhotoOut] = Field(
+        ..., description="Ids with no photo, or unknown, are left out"
+    )

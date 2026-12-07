@@ -205,3 +205,67 @@ async def test_merge_moves_the_photo_when_the_target_has_none(
 
     assert merged.player.photo_url == f"/api/players/{keeper.id}/photo?v=1"
     assert (await client.get(f"/api/players/{keeper.id}/photo")).status_code == 200
+
+
+def _photos_path(*ids: uuid.UUID) -> str:
+    return "/api/players/photos?" + "&".join(f"ids={i}" for i in ids)
+
+
+async def test_photos_lists_only_the_asked_players_with_a_photo_and_is_public(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    _, pic = await _creator_and_player(client, session)
+    plain = await make_player(session, name="Plain")
+    await _put(client, pic.id, _png(), "image/png")
+    client.cookies.clear()
+
+    response = await client.get(_photos_path(pic.id, plain.id, uuid.uuid4()))
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [{"playerId": str(pic.id), "photoUrl": f"/api/players/{pic.id}/photo?v=1"}]
+    }
+
+
+async def test_photos_answers_a_merged_away_id_with_its_targets_photo(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    _, dupe = await _creator_and_player(client, session)
+    keeper = await make_player(session, name="Keeper")
+    await _put(client, dupe.id, _png(), "image/png")
+    admin = await make_user(session, email="a@example.com", role="admin", player_name="A")
+    await MergeService(session).merge(dupe.id, keeper.id, admin)
+
+    items = (await client.get(_photos_path(dupe.id, keeper.id))).json()["items"]
+
+    url = f"/api/players/{keeper.id}/photo?v=1"
+    assert sorted(items, key=lambda i: i["playerId"]) == sorted(
+        [
+            {"playerId": str(dupe.id), "photoUrl": url},
+            {"playerId": str(keeper.id), "photoUrl": url},
+        ],
+        key=lambda i: i["playerId"],
+    )
+
+
+async def test_photos_is_one_query_however_many_ids(
+    client: httpx.AsyncClient, session: AsyncSession, queries: list[str]
+) -> None:
+    players = [await make_player(session, name=f"Q{k}") for k in range(5)]
+    queries.clear()
+
+    await client.get(_photos_path(*(p.id for p in players)))
+
+    assert len([q for q in queries if "SAVEPOINT" not in q]) == 1
+
+
+@pytest.mark.parametrize(
+    "query", ["", "?ids=not-a-uuid", "?" + "&".join(f"ids={uuid.uuid4()}" for _ in range(201))]
+)
+async def test_photos_without_ids_too_many_or_bad_ones_is_invalid(
+    client: httpx.AsyncClient, query: str
+) -> None:
+    response = await client.get(f"/api/players/photos{query}")
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid"

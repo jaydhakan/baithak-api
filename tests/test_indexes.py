@@ -90,6 +90,8 @@ CASES = [
         "SELECT player_id, sum(points) FROM player_day "
         "WHERE day >= '2026-10-01' AND day < '2026-11-01' GROUP BY player_id",
     ),
+    ("pk_players", f"SELECT id, merged_into FROM players WHERE id IN ('{ID}')"),
+    ("pk_player_photos", f"SELECT player_id FROM player_photos WHERE player_id = '{ID}'"),
     (
         "pk_player_day",
         f"SELECT rounds FROM player_day WHERE player_id = '{ID}' AND day = '2026-10-01'",

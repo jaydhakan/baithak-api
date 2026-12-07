@@ -17,6 +17,7 @@ from app.schemas.players import (
     PlayerCheckOut,
     PlayerOut,
     PlayerPatchIn,
+    PlayerPhotosOut,
 )
 from app.schemas.sikke import SikkeEntryOut, SikkeOut
 from app.security import rate_limit
@@ -59,6 +60,18 @@ async def check_player(
     """Is this person already a player? A name + email match or an email match names them."""
     await rate_limit.enforce(rate_limit.PLAYER_CHECK, f"user:{ctx.user.id}")
     return await service.check(name, email)
+
+
+@players_router.get("/photos", response_model=PlayerPhotosOut)
+async def list_player_photos(
+    service: _PlayersServiceDep,
+    ids: Annotated[
+        list[uuid.UUID],
+        Query(min_length=1, max_length=MAX_LIMIT, description="Registry player ids, repeated"),
+    ],
+) -> PlayerPhotosOut:
+    """Public: the photo URLs of these players, for faces drawn from a seat's playerId."""
+    return await service.photos(ids)
 
 
 @players_router.post("", response_model=PlayerOut, status_code=201)
