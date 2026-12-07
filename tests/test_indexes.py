@@ -340,5 +340,6 @@ async def test_night_neighbours_reach_the_seat_indexes_without_scanning_every_se
 
     plan = (await session.execute(text(f"EXPLAIN (FORMAT JSON) {_NEAR.text}"), params)).scalar_one()
 
+    # Which seat index wins (player or time window) depends on the rows earlier tests left.
     assert "CTE Scan" not in json.dumps(plan), json.dumps(plan)
-    assert "ix_game_players_player_id" in json.dumps(plan), json.dumps(plan)
+    assert "Seq Scan" not in json.dumps(plan), json.dumps(plan)
