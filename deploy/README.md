@@ -15,4 +15,4 @@ Releases live in `/srv/baithak/production/releases`, `current` points at the liv
 `deploy`, mode 600) is the only configuration. The database and its role are both `baithak_production`.
 
 Install a unit: copy it, `systemctl daemon-reload`, then `systemctl enable --now baithak-<name>@production.timer`
-(or `.service` for the API). `baithak-close-nights@` is here but not enabled on the server yet.
+(or `.service` for the API).
