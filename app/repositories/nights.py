@@ -39,13 +39,13 @@ _SEATS_OF = text(
 # Games sharing a player with a set of games, inside the time span a link could reach.
 _NEAR = text(
     f"""
-    WITH seats AS ({_SEATS}),
-    near AS (
+    WITH seats AS NOT MATERIALIZED ({_SEATS})
+    -- Not materialized and an array, so both halves reach each seat table's indexes.
+    SELECT * FROM seats WHERE game_id = ANY(ARRAY(
         SELECT DISTINCT game_id FROM seats
         WHERE player_id = ANY(CAST(:players AS uuid[]))
           AND created_at <= :until AND ended_at >= :since
-    )
-    SELECT seats.* FROM seats JOIN near USING (game_id)
+    ))
     """  # noqa: S608
 )
 
