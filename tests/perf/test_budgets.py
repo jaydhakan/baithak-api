@@ -101,7 +101,7 @@ async def test_every_endpoint_is_within_its_budget() -> None:
         transport=transport, base_url="http://test", headers=WRITE_HEADERS
     ) as c:
         login = await c.post(
-            "/api/auth/login", json={"email": "load0@kachuful.test", "password": "load-demo"}
+            "/api/auth/login", json={"email": "load0@baithak.test", "password": "load-demo"}
         )
         assert login.status_code == 200, login.text
         results["GET /api/auth/me"] = await _measure(lambda: c.get("/api/auth/me"))
@@ -213,7 +213,7 @@ async def _seat_clients(
             httpx.AsyncClient(transport=transport, base_url="http://test", headers=WRITE_HEADERS)
         )
         login = await c.post(
-            "/api/auth/login", json={"email": f"load{k}@kachuful.test", "password": "load-demo"}
+            "/api/auth/login", json={"email": f"load{k}@baithak.test", "password": "load-demo"}
         )
         assert login.status_code == 200, login.text
         clients.append(c)

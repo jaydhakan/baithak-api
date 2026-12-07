@@ -42,7 +42,7 @@ async def run(args: argparse.Namespace) -> int:
             return 2
         players = [await add_player(session, f"Load{i:02d}", i) for i in range(args.players)]
         owners = [
-            await add_user(session, f"load{i}@kachuful.test", "load-demo", "member", players[i])
+            await add_user(session, f"load{i}@baithak.test", "load-demo", "member", players[i])
             for i in range(5)
         ]
         await session.commit()

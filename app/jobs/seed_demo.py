@@ -18,9 +18,9 @@ from app.services.games import GamesService
 HELP = "Fill a non-production database with demo accounts, players and two weeks of games"
 
 ACCOUNTS = [
-    ("admin@kachuful.test", "admin-demo", "admin", "Jay"),
-    ("riya@kachuful.test", "riya-demo", "member", "Riya"),
-    ("kabir@kachuful.test", "kabir-demo", "member", "Kabir"),
+    ("admin@baithak.test", "admin-demo", "admin", "Jay"),
+    ("riya@baithak.test", "riya-demo", "member", "Riya"),
+    ("kabir@baithak.test", "kabir-demo", "member", "Kabir"),
 ]
 OTHERS = ["Asha", "Om", "Neha", "Dev", "Zoya", "Ishan"]
 GAMES = 40
@@ -71,14 +71,14 @@ async def run(args: argparse.Namespace) -> int:
             owner = users[k % len(users)]
             await games.upload(uuid.UUID(payload["syncId"]), payload, owner)
         invite = await issue_invite(
-            session, email="new.player@kachuful.test", player_id=None, created_by=users[0].id
+            session, email="new.player@baithak.test", player_id=None, created_by=users[0].id
         )
         await session.commit()
         reset = await AdminService(session).create_reset_link(users[2].id)
     sys.stdout.write("seed-demo: done\n")
     for email, password, role, _ in ACCOUNTS:
         sys.stdout.write(f"  {role:6} {email} / {password}\n")
-    sys.stdout.write(f"  pending invite (new.player@kachuful.test): {invite.invite_url}\n")
-    sys.stdout.write(f"  reset link (kabir@kachuful.test): {reset.reset_url}\n")
+    sys.stdout.write(f"  pending invite (new.player@baithak.test): {invite.invite_url}\n")
+    sys.stdout.write(f"  reset link (kabir@baithak.test): {reset.reset_url}\n")
     sys.stdout.write(f"  {GAMES} games; the newest is still being played (good for live links)\n")
     return 0
