@@ -1,10 +1,15 @@
 """Every hot-path index in plan §15.2 is used by its query (plan: an EXPLAIN test per index)."""
 
 import json
+import uuid
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.time import now_utc
+from app.repositories.nights import _NEAR
 
 ID = "00000000-0000-4000-8000-000000000001"
 _ISHAARA_CAREER = (
@@ -276,6 +281,19 @@ CASES = [
         "ix_sikke_entries_achievement_id",
         f"SELECT id FROM sikke_entries WHERE achievement_id = '{ID}'",
     ),
+    ("ix_activity_achievement_id", f"SELECT id FROM activity WHERE achievement_id = '{ID}'"),
+    (
+        "ix_sikke_entries_bounty_game_earned_at",
+        "SELECT id, key FROM sikke_entries WHERE kind = 'bounty' AND game = 'kachuful' "
+        "AND earned_at >= now() - interval '7 days' AND earned_at < now()",
+    ),
+    (
+        "ix_game_players_ended_at",
+        "SELECT gp.game_id, gp.ended_at, gp.player_id, gp.place, gp.seat "
+        "FROM game_players gp JOIN games g ON g.id = gp.game_id "
+        "WHERE gp.ended_at >= now() - interval '7 days' AND gp.ended_at < now() "
+        "AND gp.place IS NOT NULL AND g.deleted_at IS NULL AND g.kind = 'kachuful'",
+    ),
 ]
 
 
@@ -310,3 +328,17 @@ async def test_hot_query_uses_its_index(session: AsyncSession, index: str, query
     plan = (await session.execute(text(f"EXPLAIN (FORMAT JSON) {query}"))).scalar_one()
 
     assert index in json.dumps(plan), json.dumps(plan)
+
+
+async def test_night_neighbours_reach_the_seat_indexes_without_scanning_every_seat(
+    session: AsyncSession,
+) -> None:
+    # A materialized CTE read every seat of every kind on each upload that ended a game.
+    await session.execute(text("SET LOCAL enable_seqscan = off"))
+    now = now_utc()
+    params = {"players": [uuid.UUID(ID)], "since": now - timedelta(hours=8), "until": now}
+
+    plan = (await session.execute(text(f"EXPLAIN (FORMAT JSON) {_NEAR.text}"), params)).scalar_one()
+
+    assert "CTE Scan" not in json.dumps(plan), json.dumps(plan)
+    assert "ix_game_players_player_id" in json.dumps(plan), json.dumps(plan)

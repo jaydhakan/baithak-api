@@ -5,6 +5,7 @@ the service reconciles these entries with `sikke_entries` (insert new keys, upda
 """
 
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import StrEnum
@@ -443,12 +444,21 @@ def _streaks(player_id: str, games: list[FinishedGame], tz: ZoneInfo) -> list[Si
     return out
 
 
-def play_entries(player_id: str, games: list[FinishedGame], tz: ZoneInfo) -> list[SikkeEarned]:
-    """`finish`, `win` and `streak` entries from a player's finished games of every kind."""
+def play_entries(
+    player_id: str,
+    games: list[FinishedGame],
+    tz: ZoneInfo,
+    *,
+    days: Collection[date] | None = None,
+) -> list[SikkeEarned]:
+    """`finish`, `win` and `streak` entries from a player's finished games of every kind.
+    `days` keeps only those days' finishes and wins (the daily cap never crosses a day); streaks
+    always replay every week."""
     ordered = sorted(
         (g for g in games if g.table_size >= MIN_TABLE), key=lambda g: (g.ended_at, g.game_id)
     )
-    return _finish_and_win(player_id, ordered, tz) + _streaks(player_id, ordered, tz)
+    paid = ordered if days is None else [g for g in ordered if day_of(g.ended_at, tz) in days]
+    return _finish_and_win(player_id, paid, tz) + _streaks(player_id, ordered, tz)
 
 
 @dataclass(frozen=True)

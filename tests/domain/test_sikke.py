@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from app.domain import achievements as kachuful
 from app.domain.enums import GameKind, ProgressionGame
@@ -36,7 +38,7 @@ from app.domain.sikke import (
 )
 from app.domain.spades import achievements as spades
 from app.domain.spades import awards as spades_awards
-from app.domain.time import to_ms
+from app.domain.time import day_of, to_ms
 from tests.domain.golden import load
 
 TZ = ZoneInfo("Asia/Kolkata")
@@ -331,3 +333,29 @@ def test_the_taj_at_the_games_start_has_a_bounty_too() -> None:
     late = bounty_entries(KACHUFUL, games, {"b1": MONDAY + 2000}, taj, TZ)
     assert early == []
     assert _bounty_rows(late) == [("c", "bounty:kachuful:t:c:2026-W47", "b1")]
+
+
+def test_play_entries_on_some_days_are_those_days_finishes_and_every_streak() -> None:
+    games = [_game(k, MONDAY + k * 9 * HOUR, won=k % 3 == 0) for k in range(40)]
+    games += [_game(100 + k, MONDAY + DAY + k * 60_000, won=True) for k in range(10)]
+    days = {day_of(MONDAY + DAY, TZ), day_of(MONDAY + 6 * DAY, TZ)}
+    full = play_entries("p", games, TZ)
+    expected = [e for e in full if e.kind == SikkeKind.STREAK or day_of(e.earned_at, TZ) in days]
+    assert play_entries("p", games, TZ, days=days) == expected
+
+
+@given(
+    st.lists(st.tuples(st.integers(0, 60 * DAY), st.booleans(), st.integers(1, 5)), max_size=40),
+    st.sets(st.integers(0, 60), max_size=4),
+)
+def test_play_entries_on_any_days_match_the_full_replay(
+    seats: list[tuple[int, bool, int]], offsets: set[int]
+) -> None:
+    games = [
+        FinishedGame(f"g{k:03d}", GameKind.KACHUFUL, MONDAY + at, won, table_size=size)
+        for k, (at, won, size) in enumerate(seats)
+    ]
+    days = {day_of(MONDAY + d * DAY, TZ) for d in offsets}
+    full = play_entries("p", games, TZ)
+    expected = [e for e in full if e.kind == SikkeKind.STREAK or day_of(e.earned_at, TZ) in days]
+    assert play_entries("p", games, TZ, days=days) == expected

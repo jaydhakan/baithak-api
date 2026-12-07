@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, NamedTuple
 
-from sqlalchemy import delete, func, select, text, tuple_
+from sqlalchemy import and_, delete, func, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -140,6 +140,31 @@ class SikkeRepository:
             ),
         )
 
+    async def for_players_on(
+        self,
+        session: AsyncSession,
+        player_ids: Iterable[uuid.UUID],
+        *,
+        every: Iterable[str],
+        dated: Iterable[str],
+        ranges: Iterable[tuple[datetime, datetime]],
+    ) -> list[StoredEntry]:
+        """Some players' entries of the `every` kinds, and of the `dated` kinds only when earned
+        in one of the [from, to) ranges."""
+        in_ranges = or_(
+            *(and_(SikkeEntry.earned_at >= a, SikkeEntry.earned_at < b) for a, b in ranges)
+        )
+        return await _stored(
+            session,
+            _STORED.where(
+                SikkeEntry.player_id.in_(set(player_ids)),
+                or_(
+                    SikkeEntry.kind.in_(set(every)),
+                    and_(SikkeEntry.kind.in_(set(dated)), in_ranges),
+                ),
+            ),
+        )
+
     async def of_kinds(
         self, session: AsyncSession, kinds: Iterable[str], *, game: str | None = None
     ) -> list[StoredEntry]:
@@ -147,6 +172,24 @@ class SikkeRepository:
         stmt = _STORED.where(SikkeEntry.kind.in_(set(kinds)))
         if game is not None:
             stmt = stmt.where(SikkeEntry.game == game)
+        return await _stored(session, stmt)
+
+    async def of_kinds_in(
+        self,
+        session: AsyncSession,
+        kinds: Iterable[str],
+        *,
+        game: str,
+        range_from: datetime,
+        range_to: datetime,
+    ) -> list[StoredEntry]:
+        """`of_kinds` of one game, earned in [from, to)."""
+        stmt = _STORED.where(
+            SikkeEntry.kind.in_(set(kinds)),
+            SikkeEntry.game == game,
+            SikkeEntry.earned_at >= range_from,
+            SikkeEntry.earned_at < range_to,
+        )
         return await _stored(session, stmt)
 
     async def by_keys(self, session: AsyncSession, keys: Iterable[str]) -> list[StoredEntry]:

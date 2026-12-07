@@ -6,7 +6,7 @@ import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -224,6 +224,13 @@ def derive(game: Game, now_ms: int) -> Derived:
     )
 
 
+def _end_moments(was_ended_at: datetime | None, ended_at: int | None) -> list[int]:
+    """A game's end before and after a write (ms): the only days whose finishes and weeks whose
+    bounties it can move."""
+    moments = [] if was_ended_at is None else [to_ms(was_ended_at)]
+    return moments if ended_at is None else [*moments, ended_at]
+
+
 def _moments(derived: Derived) -> list[tuple[uuid.UUID, int]]:
     moments = [(uuid.UUID(r.player_id), r.done_at) for r in derived.rounds]
     moments += [
@@ -334,9 +341,9 @@ class GamesService:
         derived = derive(game, now_ms)
         if row is None:
             row = GameRow(id=game_id, kind=GameKind.KACHUFUL, owner_id=user.id)
-        was_ended = row.ended_at is not None
+        was_ended_at = row.ended_at
         _apply_to_row(row, stored, derived, digest)
-        result = await self.store(row, derived, was_ended=was_ended)
+        result = await self.store(row, derived, was_ended_at=was_ended_at)
         status = await rewards_status(self.session, result.rewards)
         await tell_status(self.session, KACHUFUL, game_id, result.players, status)
         await self.session.commit()
@@ -349,9 +356,16 @@ class GamesService:
         )
 
     async def store(
-        self, row: GameRow, derived: Derived, *, was_ended: bool, career: bool = True
+        self,
+        row: GameRow,
+        derived: Derived,
+        *,
+        was_ended_at: datetime | None,
+        career: bool = True,
     ) -> Stored:
-        """Save the row and rebuild everything derived from it, achievements included."""
+        """Save the row and rebuild everything derived from it, achievements included.
+        `was_ended_at`: when the stored copy had ended, before this write (None: running)."""
+        was_ended = was_ended_at is not None
         # The derived tables, boards and achievements hold Kachuful games only.
         if row.kind != GameKind.KACHUFUL:
             raise _kind_mismatch()
@@ -388,6 +402,7 @@ class GamesService:
             earned=earned,
             ended=ended or was_ended,
             career=career,
+            ends=_end_moments(was_ended_at, derived.ended.at),
         )
         await app_state_repository.bump(self.session)
         await notify(self.session, row.id, "game")
@@ -401,6 +416,7 @@ class GamesService:
         earned: Sequence[Achievement],
         ended: bool,
         career: bool,
+        ends: Sequence[int],
         void: bool = False,
     ) -> Rewards:
         """Sikke and crowns after a write. A running game only adds achievements (a lost one's
@@ -410,10 +426,10 @@ class GamesService:
         if not career:
             return Rewards()
         sikke = SikkeService(self.session)
-        await sikke.after_write(players, earned, finished=ended)
+        await sikke.after_write(players, earned, finished=ended, ends=ends)
         if not ended:
             return Rewards()
-        rewards = await reward_game(self.session, KACHUFUL, game_id, void=void)
+        rewards = await reward_game(self.session, KACHUFUL, game_id, void=void, weeks=ends)
         await NightsService(self.session).after_write({game_id})
         return rewards
 
@@ -422,9 +438,9 @@ class GamesService:
     ) -> Derived:
         """Re-run the domain over a stored game (merge, auto-end); keeps its rev and hash."""
         derived = derive(game_from_payload(payload), to_ms(now_utc()))
-        was_ended = row.ended_at is not None
+        was_ended_at = row.ended_at
         _apply_to_row(row, payload, derived, row.payload_hash)
-        await self.store(row, derived, was_ended=was_ended, career=career)
+        await self.store(row, derived, was_ended_at=was_ended_at, career=career)
         return derived
 
     async def reseat(self, row: GameRow, from_id: uuid.UUID, into_id: uuid.UUID) -> None:
@@ -524,7 +540,13 @@ class GamesService:
             )
         await achievements_repository.delete_activity(self.session, game_id, "game_finished")
         await self._rewards(
-            players, game_id, earned=earned, ended=row.ended_at is not None, career=True, void=True
+            players,
+            game_id,
+            earned=earned,
+            ended=row.ended_at is not None,
+            career=True,
+            ends=_end_moments(row.ended_at, None),
+            void=True,
         )
         await share_links_repository.revoke(self.session, game_id, ("live", "recap"))
         await notify(self.session, game_id, "revoked")

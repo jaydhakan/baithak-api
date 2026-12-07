@@ -82,6 +82,16 @@ _ENDED_PLACES = text(
     """
 )
 
+# The same seats, ended inside [from, to): one ISO week's bounties after a write.
+_ENDED_PLACES_IN = text(
+    """
+    SELECT gp.game_id, gp.ended_at, gp.player_id, gp.place, gp.seat
+    FROM game_players gp JOIN games g ON g.id = gp.game_id
+    WHERE gp.ended_at >= :range_from AND gp.ended_at < :range_to AND gp.place IS NOT NULL
+      AND g.deleted_at IS NULL AND g.kind = 'kachuful'
+    """
+)
+
 _BREAKDOWN = text(
     """
     SELECT bid, cards, trump, is_dealer, count(*) AS total,
@@ -204,6 +214,15 @@ class BoardsRepository:
     ) -> list[tuple[str, int, str, int, int]]:
         """Every ended Kachuful game's seats: (game, ended ms, player, place, seat), for bounties."""
         rows = await session.execute(_ENDED_PLACES, {"exclude": exclude})
+        return [(str(g), to_ms(at), str(p), place, seat) for g, at, p, place, seat in rows]
+
+    async def ended_places_in(
+        self, session: AsyncSession, range_from: datetime, range_to: datetime
+    ) -> list[tuple[str, int, str, int, int]]:
+        """`ended_places` of the Kachuful games that ended in [from, to)."""
+        rows = await session.execute(
+            _ENDED_PLACES_IN, {"range_from": range_from, "range_to": range_to}
+        )
         return [(str(g), to_ms(at), str(p), place, seat) for g, at, p, place, seat in rows]
 
     async def breakdown(

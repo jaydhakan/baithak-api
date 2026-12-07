@@ -1,7 +1,7 @@
 """Crowns and their closed reigns, and the facts the Legend and the bounties read."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -9,7 +9,7 @@ from sqlalchemy import TextClause, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Achievement, Crown, CrownReign
+from app.db.models import Achievement, Crown, CrownReign, Game
 from app.domain.crowns import ReignSort
 from app.domain.enums import ProgressionGame, kinds_of
 from app.domain.time import to_ms
@@ -155,6 +155,14 @@ class CrownsRepository:
         """When each ended game of one game started (ms): the Taj a bounty counts is the one then."""
         kinds = [k.value for k in kinds_of(game)]
         rows = await session.execute(_ENDED_CREATED, {"kinds": kinds})
+        return {str(gid): to_ms(at) for gid, at in rows}
+
+    async def created_at_of(self, session: AsyncSession, game_ids: Iterable[str]) -> dict[str, int]:
+        """When some games started (ms), by id: `ended_created_at` for a few games."""
+        ids = [uuid.UUID(g) for g in set(game_ids)]
+        if not ids:
+            return {}
+        rows = await session.execute(select(Game.id, Game.created_at).where(Game.id.in_(ids)))
         return {str(gid): to_ms(at) for gid, at in rows}
 
     async def results(

@@ -8,7 +8,7 @@ Callers run it inside their own write's transaction.
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +25,7 @@ from app.domain.sikke import (
     AchievementFact,
     Level,
     SikkeEarned,
+    SikkeKind,
     TajReign,
     achievement_entries,
     bounty_entries,
@@ -32,7 +33,7 @@ from app.domain.sikke import (
     play_entries,
     sitara_entries,
 )
-from app.domain.time import from_ms, to_ms
+from app.domain.time import day_of, day_range_ms, from_ms, to_ms, week_range_ms
 from app.exceptions import ApiError, ErrorCode
 from app.repositories.boards import boards_repository
 from app.repositories.crowns import crowns_repository
@@ -203,29 +204,80 @@ class SikkeService:
         await self._apply(desired, existing)
 
     async def after_write(
-        self, player_ids: Iterable[uuid.UUID], earned: Sequence[Achievement], *, finished: bool
+        self,
+        player_ids: Iterable[uuid.UUID],
+        earned: Sequence[Achievement],
+        *,
+        finished: bool,
+        ends: Sequence[int] | None = None,
     ) -> None:
         """A game write's player entries, without replaying every achievement: the engine never
         touches a kept row and a deleted one's entry cascades, so only the new rows pay. Finishes,
-        wins and streaks replay the finished games when one ended, un-ended or went (`finished`)."""
+        wins and streaks replay the finished games when one ended, un-ended or went (`finished`).
+        `ends` (ms): the game's end before and after the write; finishes and wins are then only
+        reconciled on those days (the daily cap never crosses a day), streaks on every week."""
         await self._apply(_achievement_entries(earned), [])
         ids = set(player_ids)
         if not finished or not ids:
             return
         games = await sikke_repository.finished_games(self.session, ids)
+        days = None if ends is None else {day_of(ms, settings.tz) for ms in ends}
         desired = [
             e
             for pid in map(str, sorted(ids))
-            for e in play_entries(pid, games.get(pid, []), settings.tz)
+            for e in play_entries(pid, games.get(pid, []), settings.tz, days=days)
         ]
-        existing = await sikke_repository.for_players(self.session, ids, PLAY_KINDS)
-        await self._apply(desired, existing)
+        await self._apply(desired, await self._play_stored(ids, days))
 
-    async def recompute_bounties(self, game: ProgressionGame) -> list[SikkeEarned]:
+    async def _play_stored(self, ids: set[uuid.UUID], days: set[date] | None) -> list[StoredEntry]:
+        """The stored entries `play_entries` replaces: every one, or streaks and those days'."""
+        if days is None:
+            return await sikke_repository.for_players(self.session, ids, PLAY_KINDS)
+        ranges = [day_range_ms(d, settings.tz) for d in sorted(days)]
+        return await sikke_repository.for_players_on(
+            self.session,
+            ids,
+            every=[SikkeKind.STREAK],
+            dated=PLAY_KINDS - {SikkeKind.STREAK},
+            ranges=[(from_ms(a), from_ms(b)) for a, b in ranges],
+        )
+
+    async def recompute_bounties(
+        self, game: ProgressionGame, *, weeks: Iterable[int] | None = None
+    ) -> list[SikkeEarned]:
         """Reconcile one game's bounties: a game's end can move a week's bounty to a later game.
-        Returns the bounties this call newly paid (or moved to another game)."""
-        desired = await self.desired_bounties(game)
-        existing = await sikke_repository.of_kinds(self.session, BOUNTY_KINDS, game=game)
+        Returns the bounties this call newly paid (or moved to another game).
+
+        `weeks` (instants, ms) limits it to the ISO weeks holding them: a week's bounties read
+        only that week's games and the Taj's reigns, which a write never rewrites before now.
+        """
+        if weeks is None:
+            desired = await self.desired_bounties(game)
+            existing = await sikke_repository.of_kinds(self.session, BOUNTY_KINDS, game=game)
+            return await self._apply(desired, existing)
+        taj = await self._taj_reigns(game)
+        paid: list[SikkeEarned] = []
+        for start, end in sorted({week_range_ms(ms, settings.tz) for ms in weeks}):
+            paid += await self._recompute_week(game, from_ms(start), from_ms(end), taj)
+        return paid
+
+    async def _recompute_week(
+        self, game: ProgressionGame, since: datetime, until: datetime, taj: list[TajReign]
+    ) -> list[SikkeEarned]:
+        """Reconcile the bounties of the games of one game that ended in [since, until)."""
+        if game == ProgressionGame.KACHUFUL:
+            rows = await boards_repository.ended_places_in(self.session, since, until)
+            games = placed_games(rows)
+        else:
+            results = await crowns_repository.results(
+                self.session, game, range_from=since, range_to=until
+            )
+            games = placed_results(results)
+        created = await crowns_repository.created_at_of(self.session, (g.game_id for g in games))
+        desired = bounty_entries(game, games, created, taj, settings.tz)
+        existing = await sikke_repository.of_kinds_in(
+            self.session, BOUNTY_KINDS, game=game, range_from=since, range_to=until
+        )
         return await self._apply(desired, existing)
 
     async def recompute_all_bounties(self) -> None:

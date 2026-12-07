@@ -247,3 +247,49 @@ async def test_beating_the_badshah_without_a_medal_earns_giant_killer(
     assert [e["code"] for e in body["earned"] if e["code"] == "giant_killer"] == ["giant_killer"]
     paid = select(SikkeEntry).where(SikkeEntry.achievement_id == rows[0].id)
     assert [e.amount for e in (await session.execute(paid)).scalars()] == [10]
+
+
+async def _ledger(session: AsyncSession) -> list[tuple[str, str, int, str | None, Any]]:
+    rows = (await session.execute(select(SikkeEntry))).scalars()
+    return sorted(
+        (
+            str(e.player_id),
+            e.key,
+            e.amount,
+            None if e.game_id is None else str(e.game_id),
+            e.earned_at,
+        )
+        for e in rows
+    )
+
+
+async def _full_recompute_changes_nothing(session: AsyncSession, players: list[str]) -> None:
+    before = await _ledger(session)
+    sikke = SikkeService(session)
+    assert await sikke.recompute_bounties(KACHUFUL) == []
+    await sikke.recompute_players(uuid.UUID(p) for p in players)
+    assert await _ledger(session) == before
+
+
+async def test_a_write_reconciles_only_its_weeks_and_days_as_a_full_recompute_would(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    a, b, c = await _table(client, session)
+    now = to_ms(now_utc())
+    day = 24 * HOUR
+    # The Taj comes from this month's board; its reign is backdated past every game below.
+    await _taj(client, session, [a, b, c], now - 4 * HOUR)
+    await backdate_taj(session, now - 15 * day)
+    old = placed_payload([b, a, c], start_ms=now - 14 * day)
+    middle = placed_payload([c, a, b], start_ms=now - 8 * day)
+    for payload in (old, middle, placed_payload([b, a, c], start_ms=now - 2 * HOUR)):
+        await _put(client, payload)
+        await _full_recompute_changes_nothing(session, [a, b, c])
+
+    # The oldest game moves to yesterday (another week and day); the middle one goes.
+    moved = placed_payload([b, a, c], start_ms=now - day, game_id=old["syncId"], rev=2)
+    await _put(client, moved)
+    await _full_recompute_changes_nothing(session, [a, b, c])
+    assert (await client.delete(f"/api/games/{middle['syncId']}")).status_code == 204
+    await _full_recompute_changes_nothing(session, [a, b, c])
+    assert any(key.startswith("bounty:") for _, key, *_ in await _ledger(session))

@@ -5,6 +5,7 @@ write's status (what it moved) goes to every seated account's stream as a `statu
 """
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,12 +32,18 @@ class Rewards:
 
 
 async def reward_game(
-    session: AsyncSession, game: ProgressionGame, game_id: uuid.UUID, *, void: bool
+    session: AsyncSession,
+    game: ProgressionGame,
+    game_id: uuid.UUID,
+    *,
+    void: bool,
+    weeks: Iterable[int] | None = None,
 ) -> Rewards:
     """Recompute one game's titles and bounties, and the milestones, after its finished games
-    changed. Returns what moved for this game (bounties and milestones of other games left out)."""
+    changed. Returns what moved for this game (bounties and milestones of other games left out).
+    `weeks` (ms): the only weeks whose bounties the write can move (None: every week)."""
     changes = await CrownsService(session).recompute(game, game_id=None if void else game_id)
-    bounties = await SikkeService(session).recompute_bounties(game)
+    bounties = await SikkeService(session).recompute_bounties(game, weeks=weeks)
     milestones = await MilestonesService(session).recompute()
     mine = str(game_id)
     return Rewards(

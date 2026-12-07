@@ -41,6 +41,13 @@ def day_range_ms(day: date, tz: ZoneInfo) -> tuple[int, int]:
     return day_start_ms(day, tz), day_start_ms(day + timedelta(days=1), tz)
 
 
+def week_range_ms(ms: int, tz: ZoneInfo) -> tuple[int, int]:
+    """Half-open [start, end) of the ISO week (Monday first) holding an instant, in a timezone."""
+    day = day_of(ms, tz)
+    monday = day - timedelta(days=day.weekday())
+    return day_start_ms(monday, tz), day_start_ms(monday + timedelta(days=7), tz)
+
+
 def month_range_ms(month: str, tz: ZoneInfo) -> tuple[int, int]:
     """Half-open [start, end) of a 'YYYY-MM' month in a timezone."""
     year, mon = (int(part) for part in month.split("-"))
