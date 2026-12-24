@@ -1,5 +1,8 @@
 # Baithak API
 
+> **Moved.** The API now lives in [`jaydhakan/baithak`](https://github.com/jaydhakan/baithak), under `api/`, with its
+> history. This repository is archived and only keeps the original commit ids.
+
 Backend for Baithak (https://play.vectanix.com), the scorekeepers for the card games a group plays at a real
 table: invite-only accounts, one player registry for every game, sync of games played offline, leaderboards,
 stats, achievements, awards, seasons, Sikke, Wrapped, live table links and shareable recaps.
